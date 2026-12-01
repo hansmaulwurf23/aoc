@@ -13,7 +13,7 @@ else:
 
 year, day = now.year, now.day
 with open('./cookie') as f:
-    cookie = f.readline()
+    cookie = f.readline().strip()
 
 if not os.path.exists(f'./{year}/day {day:02d}'):
     os.makedirs(f'./{year}/day {day:02d}')
@@ -38,5 +38,5 @@ with request.urlopen(req) as f:
     for i, pre in enumerate(soup.find_all('pre')):
         fname = f'./{year}/day {day:02d}/code{i:02d}.txt'
         print(f'writing {fname}...')
-        with open(fname, 'a') as c:
+        with open(fname, 'w') as c:
             c.write(pre.text)
