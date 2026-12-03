@@ -143,6 +143,13 @@ def vector_abs(v):
     return [abs(m) for m in v]
 
 
+def vector_ortho(v, counterclockwise=True):
+    """
+    Return the counterclockwise (or vice versa) rotated orthogonal vector
+    """
+    return [-v[1], v[0]]
+
+
 def cmp(a, b):
     """
     Returns 1 if a > b, 0 if a == b, -1 if a < b
