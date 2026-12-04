@@ -186,6 +186,17 @@ def bool_list_to_int(l):
     return sum(v << i for i, v in enumerate(reversed(l)))
 
 
+def chunks(seq, n, fill):
+    rest = -len(seq) % n
+    seq = seq + fill * rest
+    return [seq[i:i+n] for i in range(0, len(seq), n)]
+
+
+def all_same(seq, ignore=None):
+    """True if all elements of seq are equal, not counting elements equal to ignore (e.g. a '?' wildcard)."""
+    return len({x for x in seq if ignore is None or x != ignore}) <= 1
+
+
 def mapSum(coutings, updates):
     if not updates: return coutings
 
