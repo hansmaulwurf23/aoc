@@ -192,9 +192,21 @@ def chunks(seq, n, fill):
     return [seq[i:i+n] for i in range(0, len(seq), n)]
 
 
-def all_same(seq, ignore=None):
-    """True if all elements of seq are equal, not counting elements equal to ignore (e.g. a '?' wildcard)."""
-    return len({x for x in seq if ignore is None or x != ignore}) <= 1
+_NOTHING = object()  # sentinel: "no value given / none seen yet"
+
+
+def all_same(seq, ignore=_NOTHING):
+    """True if all elements of seq are equal, not counting elements equal to ignore (e.g. a '?' wildcard).
+    Stops at the first mismatch, so it is cheap on long sequences that differ early."""
+    first = _NOTHING
+    for x in seq:
+        if x == ignore:
+            continue
+        if first is _NOTHING:
+            first = x
+        elif x != first:
+            return False
+    return True
 
 
 def mapSum(coutings, updates):
