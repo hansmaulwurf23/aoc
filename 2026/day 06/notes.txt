@@ -1,0 +1,91 @@
+von 1 (x1, y1), 2 (x2, y2), 3 (x3, y3) zu 2026 -> d1, d2, d3 (bfs)
+mit 1 = [47,30], 2 = [29,59], 3 = [56,35]
+und d1 = 27, d2 = 20, d3 = 31
+gesucht Koordinaten von 2026: x, y!
+
+Quadratseite: 40
+
+edx1 + edy1 = 63
+edx2 + edy2 = 17
+edx3 + edy3 = 31
+edx4 + edy4 = 49
+Entgegengesetzte Ecken haben Summe 80 also in unserem Fall 1+2 und 3+4, also Teilen sich 1 und 4 eine Seite und damit
+sind entweder deltaX oder deltaY dort gleich
+
+edx1 + edy1 = 63
+edx4 + edy4 = 49
+
+Abstand L2 zu 267 = 16 -> 267 ist die untere linke Ecke, weil L1 <-> L2:
+d(L1, 267) - d(L2, 267) = 63 - 16 = 47
+d(L1, L2) = |47 - 29| + |30 - 59| = 18 + 29 = 4
+
+1339 ──── 17
+  │        │
+  │        │
+ 267 ──── 1206
+
+1339, oben links, Lichter liegen rechts darunter: (xi − Ex) + (yi − Ey) = d
+(47 − Ex) + (30 − Ey) = 31 (1)
+(29 − Ex) + (59 − Ey) = 42
+(56 − Ex) + (35 − Ey) = 45
+
+17, oben rechts, Lichter liegen links darunter: (Ex − xi) + (yi − Ey) = d
+(Ex − 47) + (30 − Ey) = 17 (2)
+(Ex − 29) + (59 − Ey) = 64
+(Ex − 56) + (35 − Ey) = 13
+
+267, unten links, Lichter liegen rechts darüber: (xi − Ex) + (Ey − yi) = d
+(47 − Ex) + (Ey − 30) = 63 (3)
+(29 − Ex) + (Ey − 59) = 16
+(56 − Ex) + (Ey − 35) = 67
+
+1206, unten rechts, Lichter liegen links darüber: (Ex − xi) + (Ey − yi) = d
+(Ex − 47) + (Ey − 30) = 49 (4)
+(Ex − 29) + (Ey − 59) = 38
+(Ex − 56) + (Ey − 35) = 35
+
+
+(1) + (2) oberen Ecken -> Y bestimmen, Ex gleich setzen, aber einmal die Seitelaenge addieren:
+(47 − Ex) + (30 − Ey) = 31 (1)
+(Ex + 40 − 47) + (30 − Ey) = 17 (2)
+40 + 60 - 2Ey = 48
+50 - Ey = 24
+     Ey = 26
+
+(3) + (4) untere Ecken -> Y bestimmen:
+(47 − Ex) + (Ey − 30) = 63 (3)
+(Ex + 40 − 47) + (Ey − 30) = 49 (4)
+40 + 2Ey - 60 = 112
+Ey - 10 = 56
+Ey = 66  (was stimmen muss, weil Quadratlaenge 40 ist)
+
+Damit sind die obene Ecken bei y=26 und die unteren bei y=66.
+
+(1) + (3) linke Ecken -> X bestimmen
+(47 − Ex) + (30 − Ey) = 31 (1)
+(47 − Ex) + (Ey + 40 − 30) = 63 (3)
+94 - 2Ex + 40 = 94
+Ex = 20
+
+Linke Ecken sind damit bei x = 20 und die rechten bei x = 60
+
+Ecken sind also
+
+(20,26) ──── (60,26)
+  │            │
+  │            │
+(20,66) ──── (60,66)
+
+Mittelpunkt ist damit bei (40,46)
+
+Abstand von 2026 (X,Y) zu 1206: 26 / zu 267: 36
+X - 20 + 66 - Y = 36 (A)
+60 - X + 66 - Y = 26 (B)
+172 - 2Y = 62 (A) + (B)
+110 = 2Y
+Y = 55
+
+in (A) einsetzen:
+X - 20 + 66 - 55 = 36
+X - 9 = 36
+X = 45
