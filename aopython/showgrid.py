@@ -2,6 +2,7 @@ import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.colors import ListedColormap
+from matplotlib.ticker import MultipleLocator
 
 
 def scatter(points, *, marker='s', c='#1f77b4', s=160):
@@ -101,3 +102,18 @@ def voxels(data, fh=10, fw=10):
     #        zticklabels=[])
 
     plt.show()
+
+
+def plot_labels(pts):
+    fig, ax = plt.subplots(figsize=(11, 11))
+    for axis in (ax.xaxis, ax.yaxis):
+        axis.set_major_locator(MultipleLocator(250))
+    xs, ys = zip(*pts.values())
+    ax.scatter(xs, ys, s=18)
+    for name, (x, y) in pts.items():
+        ax.annotate(name, (x, y), xytext=(4, 3), textcoords="offset points", fontsize=8)
+    ax.set_aspect("equal")  # gleiche Skalierung, sonst verzerrt
+    ax.grid(alpha=0.3)
+    plt.show()
+    # fig.savefig("punkte.png", dpi=130)
+
