@@ -1,0 +1,3 @@
+Seed: mvgwqphb
+Password start: 1350
+Password length: 16

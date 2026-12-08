@@ -1,39 +1,49 @@
 Laenge(n) >= pstart + plength
 Laenge(n) = Start + n * (n + 1) / 2
 
+0 21 432 2043 41204 234120 0223412 34022341 143402234
 
 1  abcde
    ^    v
    abcdea
+        0
 
 2  abcdea
     ^^   vv
    abcdeacb
+         21
 
 3  abcdeacb
      ^^^   vvv
    abcdeacbedc
+           432
 
 4  abcdeacbedc
       ^^^^    vvvv
    abcdeacbedccaed
+              2043
 
 5  abcdeacbedccaed
        ^^^^^      vvvvv
    abcdeacbedccaedebcae
+                  41204
 
 6  abcdeacbedccaedebcae
         ^^^^^^         vvvvvv
    abcdeacbedccaedebcaecdebca
+                       234120
 
 7  abcdeacbedccaedebcaecdebca
          ^^^^^^^             vvvvvvv
    abcdeacbedccaedebcaecdebcaaccdebc
+                             0223412
 
 8  abcdeacbedccaedebcaecdebcaaccdebc
           ^^^^^^^^                  vvvvvvvv
    abcdeacbedccaedebcaecdebcaaccdebcdeaccdeb
+                                    34022341
 
 9  abcdeacbedccaedebcaecdebcaaccdebcdeaccdeb
            ^^^^^^^^^                        vvvvvvvvv
    abcdeacbedccaedebcaecdebcaaccdebcdeaccdebbedeaccde
+                                            143402234
