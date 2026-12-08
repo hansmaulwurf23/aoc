@@ -9,5 +9,5 @@ print(f'{"Schritt":>7} {"Pos":>6}  angehaengte Indizes')
 print(f'{"Seed":>7} {1:>6}  {"".join(map(str, idx))}')
 for step in range(1, steps + 1):
     sub = idx[step - 1:2 * step - 1][::-1]
-    print(f'{step:>7} {len(idx) + 1:>6}  {"".join(map(str, sub))}')
+    print(f'{step:>7} {len(idx) + 1:>6}  {'  '*(steps-step)}{"".join(map(str, sub))}')
     idx += sub
