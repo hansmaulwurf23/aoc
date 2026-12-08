@@ -1,0 +1,39 @@
+Laenge(n) >= pstart + plength
+Laenge(n) = Start + n * (n + 1) / 2
+
+
+1  abcde
+   ^    v
+   abcdea
+
+2  abcdea
+    ^^   vv
+   abcdeacb
+
+3  abcdeacb
+     ^^^   vvv
+   abcdeacbedc
+
+4  abcdeacbedc
+      ^^^^    vvvv
+   abcdeacbedccaed
+
+5  abcdeacbedccaed
+       ^^^^^      vvvvv
+   abcdeacbedccaedebcae
+
+6  abcdeacbedccaedebcae
+        ^^^^^^         vvvvvv
+   abcdeacbedccaedebcaecdebca
+
+7  abcdeacbedccaedebcaecdebca
+         ^^^^^^^             vvvvvvv
+   abcdeacbedccaedebcaecdebcaaccdebc
+
+8  abcdeacbedccaedebcaecdebcaaccdebc
+          ^^^^^^^^                  vvvvvvvv
+   abcdeacbedccaedebcaecdebcaaccdebcdeaccdeb
+
+9  abcdeacbedccaedebcaecdebcaaccdebcdeaccdeb
+           ^^^^^^^^^                        vvvvvvvvv
+   abcdeacbedccaedebcaecdebcaaccdebcdeaccdebbedeaccde
