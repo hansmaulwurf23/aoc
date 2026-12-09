@@ -5,6 +5,20 @@ from itertools import product, combinations
 begin_time = datetime.datetime.now()
 
 
+def _between(instruction: str) -> set[str]:
+    return set(instruction.replace('between ', '').split(' and '))
+
+
+def _frm(instruction: str):
+    p, other = instruction.split(' from ')
+    px, py = map(int, p.split(','))
+    return other, px, py
+
+
+def _at(instruction: str):
+    return map(int, instruction.replace('at ', '').split(','))
+
+
 def resolve(what: str) -> tuple[int, int]:
     if what in positions:
         return positions[what]
@@ -12,7 +26,7 @@ def resolve(what: str) -> tuple[int, int]:
     # .get: locations without instructions of their own are not in the dict
     for instruction in instructions.get(what, []):
         if instruction.startswith('at'):
-            x,y = map(int, instruction.replace('at ', '').split(','))
+            x,y = _at(instruction)
             assert what not in positions or positions[what] == (x, y)
             positions[what] = (x,y)
         elif instruction.startswith('between'):
@@ -21,8 +35,7 @@ def resolve(what: str) -> tuple[int, int]:
             assert what not in positions or positions[what] == ((pa[0] + pb[0]) // 2, (pa[1] + pb[1]) // 2)
             positions[what] = ((pa[0] + pb[0]) // 2, (pa[1] + pb[1]) // 2)
         elif 'from' in instruction:
-            p, other = instruction.split(' from ')
-            relx, rely = map(int, p.split(','))
+            other, relx, rely = _frm(instruction)
             po = resolve(other)
             assert what not in positions or positions[what] == (relx + po[0], rely + po[1])
             positions[what] = (relx + po[0], rely + po[1])
@@ -32,47 +45,73 @@ def resolve(what: str) -> tuple[int, int]:
     return positions[what]
 
 
-def infer(what: str):
+def infer(what: str, visited: set[str] = None) -> tuple[int, int] | None:
+    """Tries to find the position of what, forwards through its own instructions
+    and backwards through the instructions of others that use what.
+
+    visited: locations already tried in this search, going back there gives nothing new
+    and would loop forever (e.g. A from B, B only known through A). Each location is
+    tried only once per search, so a search may miss something -> repeat it as long as
+    it finds new positions.
+    Returns None if what could not be inferred.
+    """
+    print(f'inferring {what}')
     if what in positions:
         return positions[what]
+    if visited is None:
+        visited = set()
+    if what in visited:
+        return None
+    visited.add(what)
 
-    for instruction in instructions.get(what, []):
+    # copy: drop_instruction removes from the list inside the loop
+    for instruction in list(instructions.get(what, [])):
         if instruction.startswith('between'):
             a, b = instruction.replace('between ', '').split(' and ')
-            known = [x for x in (a, b) if x in positions]
-            if len(known) == 2:
-                # both known -> calculate position
+            for partner in (a, b):
+                if partner not in positions:
+                    infer(partner, visited)
+            if a in positions and b in positions:
                 pa, pb = positions[a], positions[b]
                 set_position(what, ((pa[0] + pb[0]) // 2, (pa[1] + pb[1]) // 2))
-            elif len(known) == 1:
-                # what and one is known -> calc other
-                pknown, pwhat = positions[known[0]], positions[what]
-                unknown = a if known[0] == b else b
-                # what = (a + b) // 2 -> a = 2 * what - b
-                set_position(unknown, (2 * pwhat[0] - pknown[0], 2 * pwhat[1] - pknown[1]))
-            else:
-                infer(a)
-                infer(b)
-                infer(what)
-            drop_instruction(what, instruction)
+                drop_instruction(what, instruction)
         elif 'from' in instruction:
-            p, other = instruction.split(' from ')
+            other, relx, rely = _frm(instruction)
             if other not in positions:
-                infer(other)
+                infer(other, visited)
             if other in positions:
                 po = positions[other]
-                relx, rely = map(int, p.split(','))
-                positions[what] = (relx + po[0], rely + po[1])
+                set_position(what, (relx + po[0], rely + po[1]))
+                drop_instruction(what, instruction)
 
     if what not in positions:
-        in_operands = {n: op_instrs for n, instrs in instructions.items() if (op_instrs := [i for i in instrs if what in i])}
-        print(in_operands)
+        # backwards: instructions of other locations that use what
+        # split(): whole names only, 'DC' must not match 'FTJDC'
+        users = [(other, instruction) for other, instrs in instructions.items()
+                 for instruction in instrs if what in instruction.split()]
+        for other, instruction in users:
+            if what in positions:
+                break
+            if instruction.startswith('between'):
+                a, b = instruction.replace('between ', '').split(' and ')
+                partner = a if b == what else b
+                for x in (partner, other):
+                    if x not in positions:
+                        infer(x, visited)
+                if partner in positions and other in positions:
+                    pp, pother = positions[partner], positions[other]
+                    # other = (partner + what) // 2 -> what = 2 * other - partner
+                    set_position(what, (2 * pother[0] - pp[0], 2 * pother[1] - pp[1]))
+            elif 'from' in instruction:
+                _, relx, rely = _frm(instruction)
+                if other not in positions:
+                    infer(other, visited)
+                if other in positions:
+                    pother = positions[other]
+                    # other = p + what -> what = other - p
+                    set_position(what, (pother[0] - relx, pother[1] - rely))
 
-    return positions[what]
-
-
-def between(instruction: str) -> set[str]:
-    return set(instruction.replace('between ', '').split(' and '))
+    return positions.get(what)
 
 
 def simplify_multi_between(what: str) -> list[tuple[str, str]]:
@@ -86,12 +125,12 @@ def simplify_multi_between(what: str) -> list[tuple[str, str]]:
     aliases = []
     unique = []
     for instruction in [i for i in instructions[what] if i.startswith('between')]:
-        if between(instruction) in [between(u) for u in unique]:
+        if _between(instruction) in [_between(u) for u in unique]:
             drop_instruction(what, instruction)     # the very same instruction again (maybe swapped)
         else:
             unique.append(instruction)
     for ai, bi in combinations(unique, 2):
-        a, b = between(ai), between(bi)
+        a, b = _between(ai), _between(bi)
         same = a & b
         if len(same) != 1:      # no common partner
             continue
@@ -100,6 +139,40 @@ def simplify_multi_between(what: str) -> list[tuple[str, str]]:
             duplicate, other = other, duplicate
         aliases.append((duplicate, other))
     return aliases
+
+
+def find_from_aliases() -> list[tuple[str, str]]:
+    """Finds aliases among the from-instructions of all locations.
+
+    A is +1,+2 from O  and  B is +1,+2 from O  ->  A = B  (exact, no rounding involved)
+    Returns pairs (duplicate, other).
+    """
+    aliases = []
+    first_seen = {}     # (other, relx, rely) -> first location with this instruction
+    for what, instrs in instructions.items():
+        for instruction in instrs:
+            if 'from' not in instruction:
+                continue
+            key = _frm(instruction)
+            if key not in first_seen:
+                first_seen[key] = what
+            elif first_seen[key] != what:
+                aliases.append((what, first_seen[key]))
+    return aliases
+
+
+def merge_alias(duplicate: str, other: str, keep: str):
+    """Merges location duplicate into other, keep stays reachable as '+0,+0 from other'."""
+    if duplicate in instructions:
+        merged = instructions.setdefault(other, [])
+        for instruction in instructions.pop(duplicate):
+            if instruction not in merged:       # both had the very same instruction
+                merged.append(instruction)
+    if duplicate in positions:
+        set_position(other, positions.pop(duplicate))
+    rename(duplicate, other)
+    if duplicate == keep:
+        instructions[keep] = ['+0,+0 from ' + other]
 
 
 def rename(old: str, new: str):
@@ -128,7 +201,7 @@ def simplify_instructions(keep: str = 'X'):
     for what in list(instructions):
         # loop over a copy, we remove from instructions[what] inside the loop
         for instruction in [i for i in instructions[what] if i.startswith('at')]:
-            x, y = map(int, instruction.replace('at ', '').split(','))
+            x, y = _at(instruction)
             set_position(what, (x, y))
             drop_instruction(what, instruction)
     print(len(instructions))
@@ -140,13 +213,12 @@ def simplify_instructions(keep: str = 'X'):
         for what in list(instructions):
             # calculate known from instruction into positions and remove them
             for instruction in [i for i in instructions[what] if 'from' in i]:
-                p, other = instruction.split(' from ')
+                other, relx, rely = _frm(instruction)
                 try:
                     po = resolve(other)
                 except KeyError:
                     # other was not found
                     continue
-                relx, rely = map(int, p.split(','))
                 set_position(what, (relx + po[0], rely + po[1]))
                 drop_instruction(what, instruction)
                 changed = True
@@ -156,14 +228,17 @@ def simplify_instructions(keep: str = 'X'):
             if what not in instructions:        # already merged away as a duplicate
                 continue
             for duplicate, other in simplify_multi_between(what):
-                if duplicate in instructions:
-                    instructions.setdefault(other, []).extend(instructions.pop(duplicate))
-                if duplicate in positions:
-                    set_position(other, positions.pop(duplicate))
-                rename(duplicate, other)
-                if duplicate == keep:
-                    instructions[keep] = ['+0,+0 from ' + other]
+                merge_alias(duplicate, other, keep)
                 changed = True
+
+        merged_away = set()
+        for duplicate, other in find_from_aliases():
+            # one merge per name and round, names may be gone after an earlier merge
+            if duplicate in merged_away or other in merged_away:
+                continue
+            merge_alias(duplicate, other, keep)
+            merged_away.add(duplicate)
+            changed = True
 
         for what in list(instructions):
             # calculate known betweens if what is unknown or what is known and one of the between
@@ -188,8 +263,7 @@ def simplify_instructions(keep: str = 'X'):
 
         for what in list(positions.keys() & instructions.keys()):
             for instruction in [i for i in instructions[what] if 'from' in i]:
-                p, other = instruction.split(' from ')
-                relx, rely = map(int, p.split(','))
+                other, relx, rely = _frm(instruction)
                 set_position(other, (positions[what][0] - relx, positions[what][1] - rely))
                 drop_instruction(what, instruction)
                 changed = True
@@ -207,5 +281,9 @@ shovel = resolve('SHOVEL')
 print(f'part 1: {shovel[0]},{shovel[1]}')
 assert shovel == (14615,12431)
 
-print(infer('X'))
+known = -1
+while 'X' not in positions and len(positions) != known:
+    known = len(positions)
+    infer('X')
+print(positions.get('X'))
 print(datetime.datetime.now() - begin_time)
