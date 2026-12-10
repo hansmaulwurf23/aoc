@@ -23,15 +23,9 @@ def parse_refs(instruction: str) -> tuple[str, ...]:
 def connected_to(node: str) -> set[str]:
     """All locations on the same island as node, edges count in both directions."""
     neighbours = {}
-    one_known = set()
     for what, instrs in instructions.items():
-        if what in positions:
-            one_known.add(what)
         for instruction in instrs:
             others = parse_refs(instruction)
-            if len(others) == 2 and any(o in positions for o in others):
-                # must be a between instruction
-                one_known.add(what)
             for other in others:
                 neighbours.setdefault(what, set()).add(other)
                 neighbours.setdefault(other, set()).add(what)
@@ -42,8 +36,22 @@ def connected_to(node: str) -> set[str]:
         frontier = {n for f in frontier for n in neighbours.get(f, set())} - result
         result |= frontier
 
-    print(f'one known: {len(one_known)}')
     return result
+
+
+def fetch_one_knowns():
+    one_known = set()
+    for what, instrs in instructions.items():
+        if what in positions:
+            one_known.add(what)
+        for instruction in instrs:
+            others = parse_refs(instruction)
+            if len(others) == 2 and any(o in positions for o in others):
+                # must be a between instruction
+                one_known.add(what)
+
+    print(f'one known: {len(one_known)}')
+    return one_known
 
 
 def remove_unconnected():
@@ -53,26 +61,28 @@ def remove_unconnected():
 
 
 def to_dot(name: str = "G") -> str:
-    edges = dict.fromkeys(
-        (ref, node)
-        for node, texts in instructions.items()
-        for text in texts
-        for ref in parse_refs(text)
-    )
+    # (ref, node) -> number of refs: 2 == between, 1 == from (all 'at' are gone)
+    edges = {}
+    for node, instrs in instructions.items():
+        for instruction in instrs:
+            refs = parse_refs(instruction)
+            for ref in refs:
+                edges[(ref, node)] = len(refs)
+    edge_style = {2: '', 1: ' [color=red, style=dashed]'}
     lines = [
         f"digraph {name} {{",
         "    overlap=scale; splines=false;",
-        *(f'    "{n}";' for n in instructions),
-        *(f'    "{a}" -> "{b}";' for a, b in edges),
+        *(f'    "{n}" {'[fillcolor=red, style=filled, fontcolor=white, fontsize="40pt"]' if n == 'X' else '[fillcolor=green, style=filled, fontcolor=white]' if n in positions else ''};' for n in instructions),
+        *(f'    "{a}" -> "{b}"{edge_style[counts]};' for (a, b), counts in edges.items()),
         "}",
     ]
     return "\n".join(lines)
 
 
-def render(instructions, out="graph.png", engine="neato"):
+def render(out="graph.svg", engine="neato"):
     dot = Path(out).with_suffix(".dot")
     dot.write_text(to_dot(), encoding="utf-8")
-    subprocess.run([engine, "-Tpng", dot, "-o", out], check=True, timeout=60)
+    subprocess.run([engine, "-Tsvg", dot, "-o", out], check=True, timeout=60)
 
 
 def _between(instruction: str) -> set[str]:
@@ -208,6 +218,8 @@ def simplify_multi_between(what: str) -> list[tuple[str, str]]:
         if other not in instructions and other not in positions:
             duplicate, other = other, duplicate
         aliases.append((duplicate, other))
+    if aliases:
+        print(aliases)
     return aliases
 
 
@@ -353,10 +365,16 @@ print(f'part 1: {shovel[0]},{shovel[1]}')
 assert shovel == (14615,12431)
 
 remove_unconnected()
-known = -1
-while 'X' not in positions and len(positions) != known:
-    known = len(positions)
-    infer('X')
-print(positions.get('X'))
-render(instructions, out='graph.png', engine='neato')
+one_knowns = fetch_one_knowns()
+with open('./nxts.txt', 'w') as f:
+    for known, instrs in [(k, instructions[k]) for k in one_knowns]:
+        for instruction in instrs:
+            f.write(f'{known}: {instruction}\n')
+
+# known = -1
+# while 'X' not in positions and len(positions) != known:
+#     known = len(positions)
+#     infer('X')
+# print(positions.get('X'))
+render(out='graph.svg', engine='neato')
 print(datetime.datetime.now() - begin_time)
