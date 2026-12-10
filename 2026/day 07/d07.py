@@ -1,8 +1,78 @@
 import datetime
 import re
 from itertools import product, combinations
+import re
+import subprocess
+from pathlib import Path
 
 begin_time = datetime.datetime.now()
+
+
+PATTERNS = (
+    re.compile(r"from (\w+)$"),
+    re.compile(r"between (\w+) and (\w+)$"),
+)
+
+def parse_refs(instruction: str) -> tuple[str, ...]:
+    for pattern in PATTERNS:
+        if m := pattern.search(instruction):
+            return m.groups()
+    raise ValueError(f"Unbekanntes Format: {instruction!r}")
+
+
+def connected_to(node: str) -> set[str]:
+    """All locations on the same island as node, edges count in both directions."""
+    neighbours = {}
+    one_known = set()
+    for what, instrs in instructions.items():
+        if what in positions:
+            one_known.add(what)
+        for instruction in instrs:
+            others = parse_refs(instruction)
+            if len(others) == 2 and any(o in positions for o in others):
+                # must be a between instruction
+                one_known.add(what)
+            for other in others:
+                neighbours.setdefault(what, set()).add(other)
+                neighbours.setdefault(other, set()).add(what)
+
+    result = {node}
+    frontier = {node}
+    while frontier:
+        frontier = {n for f in frontier for n in neighbours.get(f, set())} - result
+        result |= frontier
+
+    print(f'one known: {len(one_known)}')
+    return result
+
+
+def remove_unconnected():
+    used = connected_to('X')
+    for unused in list(instructions.keys() - used):
+        del instructions[unused]
+
+
+def to_dot(name: str = "G") -> str:
+    edges = dict.fromkeys(
+        (ref, node)
+        for node, texts in instructions.items()
+        for text in texts
+        for ref in parse_refs(text)
+    )
+    lines = [
+        f"digraph {name} {{",
+        "    overlap=scale; splines=false;",
+        *(f'    "{n}";' for n in instructions),
+        *(f'    "{a}" -> "{b}";' for a, b in edges),
+        "}",
+    ]
+    return "\n".join(lines)
+
+
+def render(instructions, out="graph.png", engine="neato"):
+    dot = Path(out).with_suffix(".dot")
+    dot.write_text(to_dot(), encoding="utf-8")
+    subprocess.run([engine, "-Tpng", dot, "-o", out], check=True, timeout=60)
 
 
 def _between(instruction: str) -> set[str]:
@@ -55,7 +125,7 @@ def infer(what: str, visited: set[str] = None) -> tuple[int, int] | None:
     it finds new positions.
     Returns None if what could not be inferred.
     """
-    print(f'inferring {what}')
+    # print(f'inferring {what}')
     if what in positions:
         return positions[what]
     if visited is None:
@@ -185,6 +255,7 @@ def rename(old: str, new: str):
 def set_position(what: str, position: tuple[int, int]):
     """Stores a position, a different one for an already known location is a contradiction."""
     assert what not in positions or positions[what] == position, f'{what}: {positions[what]} != {position}'
+    print(f'setting position of {what} to {position}')
     positions[what] = position
 
 
@@ -281,9 +352,11 @@ shovel = resolve('SHOVEL')
 print(f'part 1: {shovel[0]},{shovel[1]}')
 assert shovel == (14615,12431)
 
+remove_unconnected()
 known = -1
 while 'X' not in positions and len(positions) != known:
     known = len(positions)
     infer('X')
 print(positions.get('X'))
+render(instructions, out='graph.png', engine='neato')
 print(datetime.datetime.now() - begin_time)
