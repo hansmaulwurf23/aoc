@@ -3,6 +3,8 @@ import subprocess
 from itertools import combinations, product
 from pathlib import Path
 
+from PIL import Image
+
 begin_time = datetime.datetime.now()
 
 # An instruction is a tuple (kind, operands), parsed once while reading:
@@ -100,6 +102,89 @@ def render(out="graph.svg", engine="neato"):
     dot = Path(out).with_suffix(".dot")
     dot.write_text(to_dot(), encoding="utf-8")
     subprocess.run([engine, "-Tsvg", dot, "-o", out], check=True, timeout=60)
+
+
+def find_alias(name: str) -> str:
+    """Follows merged aliases to the location that stands for name now."""
+    while name in alias_of:
+        name = alias_of[name]
+    return name
+
+
+def record_step():
+    """Remembers which locations of the input are known after a step, for render_steps."""
+    steps.append({name for name in all_names if find_alias(name) in positions})
+
+
+def graph_layout(edges: set[tuple[str, str, str]]) -> dict[str, tuple[float, float]]:
+    """Positions (in points) of all locations, calculated only once by neato,
+    so every frame of render_steps has the locations at the same place."""
+    # overlap=false keeps it compact (about 2000 x 2000 pixels), overlap=scale blows it up to 30000 x 30000
+    lines = ['graph G {',
+             '    overlap=false; splines=false;',
+             '    node [shape=circle, fontsize=7, width=0.3, fixedsize=true];',
+             *(f'    "{name}";' for name in sorted(all_names)),
+             *(f'    "{a}" -- "{b}";' for a, b, kind in edges),
+             '}']
+    plain = subprocess.run(['neato', '-Tplain'], input='\n'.join(lines),
+                           capture_output=True, text=True, check=True, timeout=120).stdout
+    layout = {}
+    for line in plain.splitlines():
+        # node <name> <x> <y> ...   (in inches, neato -n wants points)
+        parts = line.split()
+        if parts[0] == 'node':
+            layout[parts[1].strip('"')] = (float(parts[2]) * 72, float(parts[3]) * 72)
+    return layout
+
+
+def render_steps(edges: set[tuple[str, str, str]], out_dir: str = 'frames', gif: str = 'steps.gif', seconds: int = 3):
+    """One png per step with the locations that became known in it, and a gif of all of them.
+
+    red: new in this step, green: known before, grey: unknown
+    orange: from-instructions found by find_shifted_betweens, thick in the step they were found
+    """
+    layout = graph_layout(edges)
+    frames_dir = Path(out_dir)
+    frames_dir.mkdir(exist_ok=True)
+    for old in frames_dir.glob('step_*.png'):
+        old.unlink()
+
+    pngs = []
+    known_before = set()
+    for step, known in enumerate(steps):
+        new = known - known_before
+        new_shifted = [(q, t) for q, t, found_in in shifted_edges if found_in == step]
+        if step > 0 and not new and not new_shifted:
+            continue        # e.g. the last round, it only finds out that nothing changes anymore
+        lines = [f'digraph step{step} {{',
+                 '    splines=false; labelloc=t; fontsize=40;',
+                 f'    label="step {step}: {len(new)} new, {len(known)} of {len(all_names)} known, '
+                 f'{len(new_shifted)} shifted betweens";',
+                 '    node [shape=circle, fontsize=7, width=0.3, fixedsize=true, style=filled];',
+                 '    edge [color=gray70, arrowsize=0.3];']
+        for name, (x, y) in layout.items():
+            color = 'red' if name in new else 'palegreen' if name in known else 'lightgrey'
+            bigger = ', width=0.6, fontsize=16' if name == 'X' else ''
+            lines.append(f'    "{name}" [pos="{x},{y}!", fillcolor={color}{bigger}];')
+        for a, b, kind in edges:
+            style = ' [style=dashed, color=steelblue]' if kind == FROM else ''
+            lines.append(f'    "{a}" -> "{b}"{style};')
+        # shifted betweens of this and earlier steps (earlier frames may be skipped, so <)
+        for q, t, found_in in shifted_edges:
+            if found_in < step:
+                lines.append(f'    "{q}" -> "{t}" [color=orange, penwidth=3, arrowsize=0.8];')
+            elif found_in == step:
+                lines.append(f'    "{q}" -> "{t}" [color=darkorange, penwidth=8, arrowsize=1.5];')
+        lines.append('}')
+        png = frames_dir / f'step_{step:02}.png'
+        # -n: use the given positions, no new layout
+        subprocess.run(['neato', '-n', '-Tpng', '-o', str(png)], input='\n'.join(lines),
+                       text=True, check=True, timeout=120)
+        pngs.append(png)
+        known_before = known
+
+    images = [Image.open(png) for png in pngs]
+    images[0].save(gif, save_all=True, append_images=images[1:], duration=seconds * 1000, loop=0)
 
 
 def resolve(what: str, resolving: set[str] = None) -> tuple[int, int]:
@@ -233,6 +318,8 @@ def merge_alias(duplicate: str, other: str, keep: str):
             del instructions[other]
     if duplicate == keep:
         instructions[keep] = {(FROM, (other, (0, 0)))}
+    else:
+        alias_of[duplicate] = other     # keep stays a location of its own
 
 
 def renamed(instruction: tuple, old: str, new: str) -> tuple:
@@ -278,6 +365,7 @@ def simplify_instructions(keep: str = 'X'):
             set_position(what, instruction[1])
             drop_instruction(what, instruction)
     print(len(instructions))
+    record_step()
 
     generated = set()     # instructions added by find_shifted_betweens, never add them twice
     changed = True
@@ -321,6 +409,7 @@ def simplify_instructions(keep: str = 'X'):
             print(f'shifted between: {t} is {to_text(instruction)}')
             instructions.setdefault(t, set()).add(instruction)
             generated.add((t, instruction))
+            shifted_edges.append((q, t, len(steps)))     # len(steps): the step this round will be recorded as
             changed = True
 
         for what in list(instructions):
@@ -351,13 +440,24 @@ def simplify_instructions(keep: str = 'X'):
                 changed = True
 
         print(len(instructions))
+        record_step()
 
+
+RENDER_STEPS = True
 
 instructions, positions = dict(), dict()
 with open('./input.txt') as f:
     while line := f.readline().rstrip():
         what, instr = line.split(' is ')
         instructions.setdefault(what, set()).add(parse(instr))
+
+# for render_steps: the graph as given in the input, and what happened to it step by step
+all_names = set(instructions) | {ref for instrs in instructions.values() for i in instrs for ref in refs(i)}
+input_edges = {(ref, what, i[0]) for what, instrs in instructions.items() for i in instrs for ref in refs(i)}
+alias_of = {}       # merged away location -> location it was merged into
+steps = []          # known locations of the input after each step
+shifted_edges = []  # (q, t, step) for every from-instruction added by find_shifted_betweens
+
 simplify_instructions()
 shovel = resolve('SHOVEL')
 print(f'part 1: {shovel[0]},{shovel[1]}')
@@ -368,4 +468,6 @@ assert shovel == (14615,12431)
 x = positions.get('X')
 print(f'part 2: {x[0]},{x[1]}')
 assert x == (13231,15187)
+if RENDER_STEPS:
+    render_steps(input_edges)
 print(datetime.datetime.now() - begin_time)
