@@ -1,0 +1,11 @@
+Q := QDK, K := KFKRJ, R := RCDG, M := MDFM, H := HRKRRT, T := TTCGSH
+
+Q = (R + K)/2  -->  R = 2Q - K      (1) -> (2)
+R + r = M      -->  R = M - r       (3) -> (4)
+T = (H + M)/2  -->  H = 2T - M      (5) -> (6)
+H + h = K      -->  H = K - h       (7) -> (8)
+
+(8) und (3) in (5):
+T = (K - h + R + r)/2   mit (2):
+T = (K - h + 2Q - K + r)/2 also:
+T = (2Q - h + r)/2
