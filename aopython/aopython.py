@@ -100,6 +100,13 @@ def abc_formula(a, b, c):
     return list(sorted([sol_1, sol_2]))
 
 
+def tuple_add(a, b):
+    """
+    Like vector_add but returns a tuple
+    """
+    return tuple([m + n for m, n in zip(a, b)])
+
+
 def vector_add(a, b):
     """
     Adds two vectors
