@@ -1,5 +1,5 @@
 import datetime
-from collections import deque
+from collections import deque, defaultdict, Counter
 from itertools import combinations
 
 from aopython import tuple_add
@@ -30,6 +30,11 @@ def draw(filename = None, pretty = True):
     else:
         with open(filename, 'w') as file:
             file.write('\n'.join(lines) + '\n')
+
+def print_stats():
+    opens = sum(len(a) for a, _ in areas)
+    trace_lens = Counter([len(a) for _, a in traces.items()])
+    print(f'{opens} open / trace lengths {trace_lens}')
 
 def in_grid(x, y) -> bool:
     return 0 <= y < len(grid) and 0 <= x < len(grid[0])
@@ -169,7 +174,8 @@ def no_loops(arrangement, connections, connected_ends):
 
 def fill_permutations(area, possible_tiles, connections, connected_ends):
     arrangements = []
-    for fixed in iter(area):
+    incomplete = defaultdict(list)
+    for fixed in connections:
         for tile in possible_tiles[fixed]:
             arrangement = dict()
             arrangement[fixed] = tile
@@ -186,11 +192,13 @@ def fill_permutations(area, possible_tiles, connections, connected_ends):
             if not others and no_loops(arrangement, connections, connected_ends):
                 # add to arrangements only if valid
                 arrangements.append(arrangement)
+            elif others:
+                incomplete[fixed].append(arrangement)
 
-        if len(arrangements) == 1:
+        if len(arrangements) == 1 and len(incomplete) == 0:
             fill_arrangement_into_grid(arrangements[0], connections)
-        if len(arrangements) >= 1:
-            break
+        # if len(arrangements) >= 1:
+        #     break
     return arrangements
 
 
@@ -271,4 +279,5 @@ while True:
         break
 
 draw('postprocessed.txt', pretty=True)
+print_stats()
 print(datetime.datetime.now() - begin_time)
