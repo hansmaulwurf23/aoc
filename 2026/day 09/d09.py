@@ -91,7 +91,7 @@ def get_trace(pos) -> tuple[frozenset, frozenset]:
             nxt = tuple_add(cur, dir)
             assert in_grid(*nxt), f'trace leaves the grid at {cur}'
             if nxt == pos:
-                # geschlossene Schleife, keine Enden
+                # loop -> no ends
                 break
             if _tile(nxt) in ('#', '.'):
                 assert _tile(nxt) == '.'
@@ -309,12 +309,9 @@ with open('./input.txt') as f:
     while line := f.readline().rstrip():
         grid.append(list(line))
 
-# draw()
 render(grid, 'start.png')
 while infer_traces():
     pass
-    # print('---------------')
-    # draw()
 
 part1 = calc_cost()
 assert part1 in [8070255489, 1853455]
@@ -329,7 +326,7 @@ while True:
         break
 
 render(grid, 'postprocessed.png')
-print_stats()
+# print_stats()
 part2 = calc_cost()
 print(f'part 2: {part2}')
 assert part2 in [8748173892, 2663193]
