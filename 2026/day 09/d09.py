@@ -4,6 +4,7 @@ from itertools import combinations
 
 from aopython import tuple_add
 from pretty import BOX_CHARS
+from render import render
 
 begin_time = datetime.datetime.now()
 NORTH, EAST, SOUTH, WEST = [(0, -1), (1, 0), (0, 1), (-1, 0)]
@@ -22,6 +23,8 @@ CONNECTED_TO = {
 RCONNS = {frozenset(v): k for k, v in CONNECTED_TO.items()}
 INVDIRS = {NORTH: SOUTH, EAST: WEST, SOUTH: NORTH, WEST: EAST}
 COST = { '|': 2, '-': 3, 'F': 5, '7': 7, 'L': 11, 'J': 13 }
+# infer_trace: das Feld kann mit den gesetzten Nachbarn gar nicht belegt werden
+CONTRADICTION = 'CONTRADICTION'
 
 def draw(filename = None, pretty = True):
     lines = [''.join(BOX_CHARS.get(c, c) if pretty else c for c in line) for line in grid]
@@ -87,6 +90,9 @@ def get_trace(pos) -> tuple[frozenset, frozenset]:
             trace.add(cur)
             nxt = tuple_add(cur, dir)
             assert in_grid(*nxt), f'trace leaves the grid at {cur}'
+            if nxt == pos:
+                # geschlossene Schleife, keine Enden
+                break
             if _tile(nxt) in ('#', '.'):
                 assert _tile(nxt) == '.'
                 ends.add(cur)
@@ -132,7 +138,10 @@ def fill_arrangement_into_grid(arrangement, connections):
         # t1 (other1) -> t1 (entry) -> area_path -> t2 (cur) -> t2 (other2)
         other1 = other_end(t1, entry)
         other2 = other_end(t2, cur)
-        assert t1 != t2, f'{t1}'
+        if t1 == t2:
+            # die Schleife ist geschlossen
+            traces[t1] = traces[t1] | area_path
+            continue
 
         traces[frozenset({other1, other2})] = traces.pop(t1) | traces.pop(t2) | area_path
 
@@ -163,7 +172,9 @@ def no_loops(arrangement, connections, connected_ends):
         t2 = next(t for t in conn_ends if cur in t)
 
         if t1 == t2:
-            return False
+            # closing the loop is only allowed for the very last connection
+            closes_last = len(traces) == len(connected_ends) and len(conn_ends) == 1
+            return closes_last and arrangement.keys() == visited
 
         other1 = other_end(t1, entry)
         other2 = other_end(t2, cur)
@@ -172,34 +183,66 @@ def no_loops(arrangement, connections, connected_ends):
 
     return arrangement.keys() == visited
 
-def fill_permutations(area, possible_tiles, connections, connected_ends):
-    arrangements = []
-    incomplete = defaultdict(list)
-    for fixed in connections:
-        for tile in possible_tiles[fixed]:
-            arrangement = dict()
-            arrangement[fixed] = tile
-            others = {p for p in area if p != fixed}
-            one_found = True
-            while others and one_found:
-                one_found = False
-                for other in list(others):
-                    other_tile = infer_trace(other, arrangement)
-                    if other_tile is not None:
-                        arrangement[other] = other_tile
-                        others.remove(other)
-                        one_found = True
-            if not others and no_loops(arrangement, connections, connected_ends):
-                # add to arrangements only if valid
-                arrangements.append(arrangement)
-            elif others:
-                incomplete[fixed].append(arrangement)
+def fits(p, tile, arrangement):
+    """if tile compatible to all (already placed) neighbors (grid AND arrangement)"""
+    for d in DIRS:
+        nb = tuple_add(p, d)
+        points_there = d in CONNECTED_TO[tile]
+        if not in_grid(*nb):
+            if points_there:
+                return False
+            continue
+        nb_tile = _tile(nb, overlay=arrangement)
+        if nb_tile == '.':
+            # not decidable yet
+            continue
+        points_here = INVDIRS[d] in CONNECTED_TO[nb_tile]
+        if points_there != points_here:
+            return False
+    return True
 
-        if len(arrangements) == 1 and len(incomplete) == 0:
-            fill_arrangement_into_grid(arrangements[0], connections)
-        # if len(arrangements) >= 1:
-        #     break
-    return arrangements
+def propagate(open_fields, arrangement):
+    """infers as many positions in area (open_fields) as possible, returns False if CONTRADICTION"""
+    one_found = True
+    while open_fields and one_found:
+        one_found = False
+        for field in list(open_fields):
+            tile = infer_trace(field, arrangement)
+            if tile == CONTRADICTION:
+                return False
+            if tile is not None:
+                arrangement[field] = tile
+                open_fields.remove(field)
+                one_found = True
+    return True
+
+def fill_permutations(area, possible_tiles, connections, connected_ends, arrangement=None):
+    if arrangement is None:
+        arrangement = dict()
+    # dont forget to copy!
+    arrangement = dict(arrangement)
+    open_fields = {p for p in area if p not in arrangement}
+    if not propagate(open_fields, arrangement):
+        return []
+    if not open_fields:
+        if no_loops(arrangement, connections, connected_ends):
+            return [arrangement]
+        return []
+
+    # the open field with the least possibilities is the best
+    best_field, best_tiles = None, None
+    for field in open_fields:
+        tiles = [t for t in possible_tiles[field] if fits(field, t, arrangement)]
+        if best_tiles is None or len(tiles) < len(best_tiles):
+            best_field, best_tiles = field, tiles
+        if not tiles:
+            return []
+
+    solutions = []
+    for tile in best_tiles:
+        arrangement[best_field] = tile
+        solutions.extend(fill_permutations(area, possible_tiles, connections, connected_ends, arrangement))
+    return solutions
 
 
 def fill_area(area, connections, connected_ends):
@@ -212,7 +255,10 @@ def fill_area(area, connections, connected_ends):
               if pos not in musts or a == musts[pos] or b == musts[pos]}
         for pos, dirs in possi.items()
     }
-    fill_permutations(area, possible_tiles, connections, connected_ends)
+    arrangements = fill_permutations(area, possible_tiles, connections, connected_ends)
+    assert arrangements, f'no solution for area with tile {next(iter(area))}'
+    if len(arrangements) == 1:
+        fill_arrangement_into_grid(arrangements[0], connections)
 
 
 def process_areas():
@@ -235,6 +281,9 @@ def possible_directions(x, y, overlay=None):
 def infer_trace(p: tuple[int, int], overlay=None):
     pos_dirs = possible_directions(*p, overlay)
     musts = {dir for dir in pos_dirs if _tile(tuple_add(dir, p), overlay) not in {'.', '#'}}
+    if len(musts) > 2 or len(pos_dirs) < 2:
+        # more than two musts (probably since other tiles were filled) or dead end
+        return CONTRADICTION
     if len(musts) == 2:
         # defined by neighbor tiles
         return RCONNS[frozenset(musts)]
@@ -247,7 +296,8 @@ def infer_trace(p: tuple[int, int], overlay=None):
 def infer_traces(overlay=None):
     changed = False
     for c, x, y in [(c, x, y) for y, line in enumerate(grid) for x, c in enumerate(line) if c == '.']:
-        if tile := infer_trace((x, y), overlay):
+        # ignore CONTRADICTION on grid tile stays '.'
+        if (tile := infer_trace((x, y), overlay)) not in (None, CONTRADICTION):
             set_position(x, y, tile)
             changed = True
 
@@ -260,6 +310,7 @@ with open('./input.txt') as f:
         grid.append(list(line))
 
 # draw()
+render(grid, 'start.png')
 while infer_traces():
     pass
     # print('---------------')
@@ -267,8 +318,7 @@ while infer_traces():
 
 part1 = calc_cost()
 assert part1 in [8070255489, 1853455]
-
-draw('preprocessed.txt', pretty=True)
+render(grid, 'preprocessed.png')
 
 traces, areas = explore()
 while True:
@@ -278,6 +328,9 @@ while True:
     if (len(traces), len(areas)) == before:
         break
 
-draw('postprocessed.txt', pretty=True)
+render(grid, 'postprocessed.png')
 print_stats()
+part2 = calc_cost()
+print(f'part 2: {part2}')
+assert part2 in [8748173892, 2663193]
 print(datetime.datetime.now() - begin_time)
