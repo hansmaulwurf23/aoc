@@ -1,5 +1,11 @@
 import math
 from itertools import zip_longest
+import resource
+
+
+def set_max_memory_usage(in_gb: int):
+    limit = in_gb * 1024**3
+    resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
 
 
 def min_max(values):
