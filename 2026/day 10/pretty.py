@@ -9,8 +9,15 @@ DIR_CHARS = {
     (0, -1): '↑', (1, 0): '→', (0, 1): '↓', (-1, 0): '←'
 }
 
+CHARDIR_CHARS = {
+    'U': '↑', 'R': '→', 'D': '↓', 'L': '←'
+}
+
 def pretty_path(path: list) -> str:
     return list(map(lambda char: DIR_CHARS[char], path))
+
+def chardir2path(charpath: str) -> str:
+    return ''.join([CHARDIR_CHARS[c] for c in charpath])
 
 def pretty(line: str) -> str:
     return ''.join(BOX_CHARS.get(c, c) for c in line)
@@ -40,14 +47,19 @@ def wall_char(block, x, y) -> str:
     return WALL_CHARS[neighbors]
 
 
-def pretty_block(block) -> str:
+def pretty_block(block, highlights=set(), highhighlights=set()) -> str:
     """block is a list of rows (strings or lists of chars), walls get real corners"""
     lines = []
     for y, row in enumerate(block):
         line = ''
         for x, c in enumerate(row):
+            p = tuple([x, y])
             if c == '#':
                 line += wall_char(block, x, y)
+            elif p in highhighlights:
+                line += 'X'
+            elif p in highlights:
+                line += 'o'
             else:
                 line += BOX_CHARS.get(c, c)
         lines.append(line)
