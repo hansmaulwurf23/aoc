@@ -54,6 +54,26 @@ def manhattan_distance(source, target=None):
     return sum([abs(s - t) for s, t in zip(source, target)])
 
 
+def merge_intervals(intervals):
+    """
+    Merges a list/set of intervals (that is tuples with (start, stop) (both included)).
+    Returns a list of overlap free sorted intervals.
+    Note that this intervals will be merged: (1, 6), (7, 9) since aoc is integer semantics only.
+    """
+    res = []
+    for r in sorted(intervals):
+        if len(res):
+            p = res[-1]
+            if r[0] - 1 <= p[1]:
+                res[-1] = (p[0], max(p[1], r[1]))
+            else:
+                res.append(r)
+        else:
+            res.append(r)
+
+    return res
+
+
 def range_in_range(a, b):
     return a.start in b and a.stop - 1 in b
 
