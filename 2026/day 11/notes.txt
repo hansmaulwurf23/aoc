@@ -1,15 +1,15 @@
-nxt = acc + 48 if acc < 460        | acc = nxt - 48   -> acc = 413
-nxt = 1538 - acc                   | acc = 1538 - nxt -> acc = 461
-nxt = 2109 - acc if acc > 1055     | acc = 2109 - nxt -> acc = 1077
-nxt = acc + 513                    | acc = nxt - 513  -> acc = 1032
-nxt = acc + -8 if acc > 1554       | acc = nxt - -8   -> acc = 1553  !COND -> nxt = 1545
-nxt = 3937 - acc                   | acc = 3937 - nxt -> acc = 1545
-nxt = 4773 - acc if acc > 2385     | acc = 4773 - nxt -> acc = 2392
-nxt = acc + 1 if acc > 2380        | acc = nxt - 1    -> acc = 2380  !COND -> nxt = 2381
-nxt = 4765 - acc if acc < 2382     | acc = 4765 - nxt -> acc = 2381
-nxt = acc + -1 if acc < 2384       | acc = nxt - -1   -> acc = 2385  !COND -> nxt = 2384
-nxt = 4769 - acc if acc < 2385     | acc = 4769 - nxt -> acc = 2384
-nxt = acc + -359                   | acc = nxt - -359 -> acc = 2385
+12  nxt = acc + 48 if acc < 460        | acc = nxt - 48   -> acc = 413
+11  nxt = 1538 - acc                   | acc = 1538 - nxt -> acc = 461
+10  nxt = 2109 - acc if acc > 1055     | acc = 2109 - nxt -> acc = 1077
+ 9  nxt = acc + 513                    | acc = nxt - 513  -> acc = 1032
+ 8  nxt = acc + -8 if acc > 1554       | acc = nxt - -8   -> acc = 1553  !COND -> nxt = 1545
+ 7  nxt = 3937 - acc                   | acc = 3937 - nxt -> acc = 1545
+ 6  nxt = 4773 - acc if acc > 2385     | acc = 4773 - nxt -> acc = 2392
+ 5  nxt = acc + 1 if acc > 2380        | acc = nxt - 1    -> acc = 2380  !COND -> nxt = 2381
+ 4  nxt = 4765 - acc if acc < 2382     | acc = 4765 - nxt -> acc = 2381
+ 3  nxt = acc + -1 if acc < 2384       | acc = nxt - -1   -> acc = 2385  !COND -> nxt = 2384
+ 2  nxt = 4769 - acc if acc < 2385     | acc = 4769 - nxt -> acc = 2384
+ 1  nxt = acc + -359                   | acc = nxt - -359 -> acc = 2385
 
 acc =(!) 2026
 

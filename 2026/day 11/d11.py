@@ -37,8 +37,10 @@ def to_intervals(numbers: set) -> set:
 
 def run_with_all_entries(prog, inverse_prog, conditions):
     results = {2026}
+    run = 0
     for (op, operand), (condition, condop), (oop, oope) in (zip(inverse_prog[::-1], conditions[::-1], prog[::-1])):
         nxt_result = set()
+        run += 1
         for nxt in results:
             acc = op(operand, nxt)
             # check of operation was to run or not
@@ -59,7 +61,7 @@ def run_with_all_entries(prog, inverse_prog, conditions):
             if condition is not None and condition(nxt, condop) == False:
                 nxt_result.add(nxt)
 
-        print(to_intervals(nxt_result))
+        print(run, sorted(to_intervals(nxt_result)))
         results = nxt_result
 
     assert results == {412,      415, 416, 421, 422, 423, 424, 429, 430,      433, 438,      441, 442, 447, 448, 449, 450, 455, 456,      459, 460,      463, 464, 469, 470, 471, 472, 477, 478,      481, 486,      489, 490, 495, 496, 497, 498, 503, 504,      507}
@@ -141,8 +143,8 @@ for (op, operand), (condition, condop), (oop, oope) in (zip(inverse_prog[::-1], 
             if all(condition(e, condop) for e in extra):
                 nxt_intvls.add(extra)
 
-    print(run, len(nxt_intvls))
     intvls = merge_intervals(nxt_intvls)
+    print(run, sorted(intvls))
 
 intvls = set(intvls)
 print(f'intvls: {len(intvls)} {intvls}')
