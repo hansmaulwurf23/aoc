@@ -6,6 +6,21 @@ from aopython import merge_intervals
 begin_time = datetime.datetime.now()
 
 
+example_stages = {
+1 :[(2385, 2385)],
+2 :[(2384, 2385)],
+3 :[(2384, 2385)],
+4 :[(2380, 2381), (2384, 2385)],
+5 :[(2380, 2380), (2383, 2384)],
+6 :[(2380, 2380), (2383, 2384), (2389, 2390), (2393, 2393)],
+7 :[(1544, 1544), (1547, 1548), (1553, 1554), (1557, 1557)],
+8 :[(1544, 1544), (1547, 1548), (1553, 1556), (1561, 1562), (1565, 1565)],
+9 :[(1031, 1031), (1034, 1035), (1040, 1043), (1048, 1049), (1052, 1052)],
+10: [(1031, 1031), (1034, 1035), (1040, 1043), (1048, 1049), (1052, 1052), (1057, 1057), (1060, 1061), (1066, 1069), (1074, 1075), (1078, 1078)],
+11: [(460, 460), (463, 464), (469, 472), (477, 478), (481, 481), (486, 486), (489, 490), (495, 498), (503, 504), (507, 507)],
+12: [(412, 412), (415, 416), (421, 424), (429, 430), (433, 433), (438, 438), (441, 442), (447, 450), (455, 456), (459, 460), (463, 464), (469, 472), (477, 478), (481, 481), (486, 486), (489, 490), (495, 498), (503, 504), (507, 507)],
+}
+
 def run_prog(acc: int, prog: list, conditions: list):
     for (op, operand), (condition, condop) in zip(prog, conditions):
         if condition is None or condition(acc, condop):
@@ -13,6 +28,9 @@ def run_prog(acc: int, prog: list, conditions: list):
 
     return acc
 
+
+def cond_str(condition, coperand):
+    return f'{"<" if condition == operator.lt else ">"} {coperand}'
 
 def to_intervals(numbers: set) -> set:
     """
@@ -61,7 +79,7 @@ def run_with_all_entries(prog, inverse_prog, conditions):
             if condition is not None and condition(nxt, condop) == False:
                 nxt_result.add(nxt)
 
-        print(run, sorted(to_intervals(nxt_result)))
+        # print(run, sorted(to_intervals(nxt_result)))
         results = nxt_result
 
     assert results == {412,      415, 416, 421, 422, 423, 424, 429, 430,      433, 438,      441, 442, 447, 448, 449, 450, 455, 456,      459, 460,      463, 464, 469, 470, 471, 472, 477, 478,      481, 486,      489, 490, 495, 496, 497, 498, 503, 504,      507}
@@ -74,7 +92,7 @@ prog = []
 conditions = []
 # all inverse operations from prog
 inverse_prog = []
-with open('./code00.txt') as f:
+with open('./input.txt') as f:
     while line := f.readline().rstrip():
         parts = line[len('acc = '):].split(' ')
         # conditional involved
@@ -104,11 +122,11 @@ part1 = run_prog(2026, prog, conditions)
 print(f'part1: {part1}')
 assert part1 in [2202994580, 3545]
 
-reference = run_with_all_entries(prog, inverse_prog, conditions)
+# reference = run_with_all_entries(prog, inverse_prog, conditions)
 
 intvls = {(2026,2026)}
 run = 0
-for (op, operand), (condition, condop), (oop, oope) in (zip(inverse_prog[::-1], conditions[::-1], prog[::-1])):
+for (op, operand), (condition, coperand), (oop, ooperand) in (zip(inverse_prog[::-1], conditions[::-1], prog[::-1])):
 # for (op, operand), (condition, condop) in zip(inverse_prog[::-1], conditions[::-1]):
     run += 1
     nxt_intvls = set()
@@ -119,36 +137,48 @@ for (op, operand), (condition, condop), (oop, oope) in (zip(inverse_prog[::-1], 
 
         lo, hi = intl
         # uncond = part of intl which is false in condition, rest = cannot be built directly via wrong condition
-        uncond, rest = None, None
+        noops, rest = None, None
 
         # FIXME dead ends?! (possibilities may rely on actual op!)
-        if lo <= condop <= hi:
+        if lo <= coperand <= hi:
             if condition == operator.lt:
-                uncond = (condop, hi)
-                rest = (lo, condop - 1) if lo < condop else None
+                noops = (coperand, hi)
+                rest = (lo, coperand - 1) if lo < coperand else None
             else:
-                uncond = (lo, condop)
-                rest = (condop + 1, hi) if hi > condop else None
+                noops = (lo, coperand)
+                rest = (coperand + 1, hi) if hi > coperand else None
             if rest is not None:
+                # do we need this? rest is never used since we test the whole interval shifted below
+                shifted_rest = tuple(sorted(op(operand, b) for b in rest))
                 print(rest)
-                nxt_intvls.add(rest)
-        elif operator.lt and condop <= lo:
-            uncond = intl
-        elif operator.gt and condop >= hi:
-            uncond = intl
+                # nxt_intvls.add(rest)
+        elif condition == operator.lt and coperand <= lo:
+            noops = intl
+        elif condition == operator.gt and coperand >= hi:
+            noops = intl
 
-        if uncond:
-            nxt_intvls.add(uncond)
-            extra = tuple(sorted(op(operand, b) for b in uncond))
-            if all(condition(e, condop) for e in extra):
-                nxt_intvls.add(extra)
+        if noops:
+            nxt_intvls.add(noops)
+
+        shifted = tuple(sorted(op(operand, b) for b in intl))
+        slo, shi = shifted
+        if slo <= coperand <= shi:
+            if condition == operator.lt and slo < coperand:
+                nxt_intvls.add((slo, coperand - 1))
+            elif condition == operator.gt and shi > coperand:
+                nxt_intvls.add((coperand + 1, shi))
+        elif all(condition(b, coperand) for b in shifted):
+            nxt_intvls.add(shifted)
+
 
     intvls = merge_intervals(nxt_intvls)
-    print(run, sorted(intvls))
+    print(run, len(intvls))
+    # if example_stages[run] != sorted(intvls):
+    #     print(run, sorted(intvls), '<-->', example_stages[run])
 
-intvls = set(intvls)
-print(f'intvls: {len(intvls)} {intvls}')
-print(f'diff {reference - intvls}')
+# intvls = set(intvls)
+# print(f'intvls: {len(intvls)} {intvls}')
+# print(f'diff {reference - intvls}')
 values = sum(map(lambda x: max(x) - min(x) + 1, intvls))
 print(f'values: {values}')
 # ex1 = {412,      415, 416, 421, 422, 423, 424, 429, 430,      433, 438,      441, 442, 447, 448, 449, 450, 455, 456,      459, 460,      463, 464, 469, 470, 471, 472, 477, 478,      481, 486,      489, 490, 495, 496, 497, 498, 503, 504,      507}
