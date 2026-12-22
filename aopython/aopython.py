@@ -74,6 +74,16 @@ def merge_intervals(intervals):
     return res
 
 
+def intersect_intervals(a, b):
+    """
+    Returns the intersection of two intervals (that is tuples with (start, stop) (both included)),
+    or None if they do not overlap.
+    Use math.inf / -math.inf for open ends, e.g. (5, math.inf) for all values >= 5.
+    """
+    start, stop = max(a[0], b[0]), min(a[1], b[1])
+    return (start, stop) if start <= stop else None
+
+
 def range_in_range(a, b):
     return a.start in b and a.stop - 1 in b
 
