@@ -1,44 +1,65 @@
 import datetime
-from collections import deque
+from collections import deque, Counter, defaultdict
 
-from aopython import tuple_add
+from aopython import tuple_add, vector_mul
+
+FREE, WALL = '.', '#'
+E, W, S, N = (1, 0), (-1, 0), (0, 1), (0, -1)
+DIRS = {N, E, S, W}
+DIRNAMES = {(1, 0):'>', (-1, 0):'<', (0, 1):'v', (0, -1):'^'}
 
 begin_time = datetime.datetime.now()
 
-def bfs_to_gate(start):
-    q = deque([start, 0])
-    seen = set()
-    result = []
+def bfs_to_gate(block):
+    gates = {(0, MID), (MID, 0), (MID, SIZE), (SIZE, MID)}
 
-    while q:
-        cur, steps = q.popleft()
-        x, y = cur
+    result = defaultdict(dict)
+    for start in gates:
+        q = deque([(start, 0)])
+        seen = {start}
 
-        # found a gate?
-        if y == 0 or y == len(grid) or (y == len(grid) // 2 and x == len(grid[0])):
-            result.add(cur)
+        while q:
+            cur, steps = q.popleft()
 
-        for d in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
-            nxt = tuple_add(cur, d)
-            if in_grid(nxt, block) and nxt not in seen and _tile(nxt, block) != WALL:
-                q.append((nxt, steps + 1, path + [d]))
-                seen.add(nxt)
+            # found a gate?
+            if cur in gates and steps > 0:
+                result[start][cur] = steps
+                result[cur][start] = steps
+
+            for d in DIRS:
+                nxt = tuple_add(cur, d)
+                x, y = nxt
+                if 0 <= x < len(block) and 0 <= y < len(block) and nxt not in seen and block[y][x] != WALL:
+                    q.append((nxt, steps + 1))
+                    seen.add(nxt)
 
     return result
 
 
-def build_distance_matrix(mundane):
+def build_distance_map(mundane):
     '''
-    build distance matrix, by starting every block on the left edge in the center and finding the other gates (U, R, D)
+    build distance matrix, by starting every block on all gates and finding the other gates (N, E, S, W)
     '''
     distances = dict()
     for name, block in mundane.items():
-        print(name, block)
+        dists = bfs_to_gate(block)
+        # print(name, len(dists), dists)
+        distances[name] = dists
 
+    print(Counter(len(x) for _, x in distances.items()))
+    return distances
+
+
+def shortest(block, distances):
+    print(distances)
+    print(block)
+    for b in [row[0] for row in block]:
+        if (0, MID) in distances[b]:
+            pass
 
 def read_file(file_path):
     recursive, mundane = dict(), dict()
-    with open('./code00.txt') as f:
+    with open(file_path) as f:
         blocks = f.read().split('\n\n\n')
 
     for block in blocks:
@@ -49,8 +70,9 @@ def read_file(file_path):
 
     # last block holds an empty line
     mundane[name].pop(-1)
-    return recursive, mundane
+    return recursive, mundane, len(recursive[name]) // 2, len(recursive[name]) - 1
 
-recursive, mundane = read_file('./code00.txt')
-build_distance_matrix(mundane)
+recursive, mundane, MID, SIZE = read_file('./input.txt')
+distances = build_distance_map(mundane)
+shortest(recursive['T'], distances)
 print(datetime.datetime.now() - begin_time)
