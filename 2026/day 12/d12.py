@@ -11,7 +11,7 @@ DIRNAMES = {(1, 0):'>', (-1, 0):'<', (0, 1):'v', (0, -1):'^'}
 begin_time = datetime.datetime.now()
 
 def bfs_to_gate(block):
-    gates = {(0, MID), (MID, 0), (MID, SIZE), (SIZE, MID)}
+    gates = {(0, MID), (MID, 0), (MID, BORDER), (BORDER, MID)}
 
     result = defaultdict(dict)
     for start in gates:
@@ -44,6 +44,7 @@ def build_distance_map(mundane):
     for name, block in mundane.items():
         dists = bfs_to_gate(block)
         # print(name, len(dists), dists)
+        print(name, dists)
         distances[name] = dists
 
     print(Counter(len(x) for _, x in distances.items()))
@@ -51,11 +52,13 @@ def build_distance_map(mundane):
 
 
 def shortest(block, distances):
-    print(distances)
-    print(block)
-    for b in [row[0] for row in block]:
-        if (0, MID) in distances[b]:
-            pass
+    results = [{i for i, row in enumerate(block) if (0, MID) in distances[row[0]]},
+               {i for i, row in enumerate(block) if (BORDER, MID) in distances[row[BORDER]]},
+               {i for i, col in enumerate(block[0]) if (MID, 0) in distances[col]},
+               {i for i, col in enumerate(block[BORDER]) if (MID, BORDER) in distances[col]},
+               ]
+    return results
+
 
 def read_file(file_path):
     recursive, mundane = dict(), dict()
@@ -72,7 +75,9 @@ def read_file(file_path):
     mundane[name].pop(-1)
     return recursive, mundane, len(recursive[name]) // 2, len(recursive[name]) - 1
 
-recursive, mundane, MID, SIZE = read_file('./input.txt')
+recursive, mundane, MID, BORDER = read_file('./input.txt')
 distances = build_distance_map(mundane)
-shortest(recursive['T'], distances)
+for name in recursive:
+    r = shortest(recursive[name], distances)
+    print(r)
 print(datetime.datetime.now() - begin_time)
