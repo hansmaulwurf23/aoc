@@ -1,7 +1,47 @@
 Laenge(n) >= pstart + plength
 Laenge(n) = Start + n * (n + 1) / 2
 
-0 21 432 2043 41204 234120 0223412 34022341 143402234
+1 2 3  4  5  6  7  8  9
+1 3 6 10 15 21 28 36 45
+
+Schritt N:
+davorliegende Elemente / Index des linkesten Elements: (N-1)N/2
+Start der reproduzierten Elemente: N-1
+fuer irgendein Index P in welchem N?
+(N-1)N/2 <= P < (N+1)N/2
+
+N^2+N = 2P
+N^2+N-2P = 0  -> pq-Formel
+N = -1/2 +/- sqrt(1/4+2P)
+  = -1/2 +/- sqrt(1+8P)/2
+  = (-1 +/- sqrt(1+8P))/2
+
+6  abcdeacbedccaedebcae
+        ^^^^^^         vvvvvv
+   abcdeacbedccaedebcaecdebca
+                       5    0
+                       15  20
+
+7  abcdeacbedccaedebcaecdebca
+         ^^^^^^^             vvvvvvv
+   abcdeacbedccaedebcaecdebcaaccdebc
+                             7     1
+                             26   32
+
+8  abcdeacbedccaedebcaecdebcaaccdebc
+          ^^^^^^^^                  vvvvvvvv
+   abcdeacbedccaedebcaecdebcaaccdebcdeaccdeb
+                                    9      2
+                                    33    40
+
+9  abcdeacbedccaedebcaecdebcaaccdebcdeaccdeb
+           ^^^^^^^^^                        vvvvvvvvv
+   abcdeacbedccaedebcaecdebcaaccdebcdeaccdebbedeaccde
+                                            11      3
+                                            41     49
+
+
+Zum Aufbau:
 
 1  abcde
    ^    v
@@ -27,23 +67,3 @@ Laenge(n) = Start + n * (n + 1) / 2
        ^^^^^      vvvvv
    abcdeacbedccaedebcae
                   41204
-
-6  abcdeacbedccaedebcae
-        ^^^^^^         vvvvvv
-   abcdeacbedccaedebcaecdebca
-                       234120
-
-7  abcdeacbedccaedebcaecdebca
-         ^^^^^^^             vvvvvvv
-   abcdeacbedccaedebcaecdebcaaccdebc
-                             0223412
-
-8  abcdeacbedccaedebcaecdebcaaccdebc
-          ^^^^^^^^                  vvvvvvvv
-   abcdeacbedccaedebcaecdebcaaccdebcdeaccdeb
-                                    34022341
-
-9  abcdeacbedccaedebcaecdebcaaccdebcdeaccdeb
-           ^^^^^^^^^                        vvvvvvvvv
-   abcdeacbedccaedebcaecdebcaaccdebcdeaccdebbedeaccde
-                                            143402234
