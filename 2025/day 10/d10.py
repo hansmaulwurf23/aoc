@@ -1,4 +1,5 @@
 import datetime
+import math
 from collections import deque, defaultdict, Counter
 from copy import deepcopy
 from functools import reduce
@@ -182,89 +183,60 @@ def rref(matrix):
     return mat, pivot_cols
 
 
-def solve_positive_integer_gaussian(A, b, search_range=range(0, 20)):
+def min_presses(jolts, buttons):
     """
-    Solve A x = b for positive integer x using Gaussian elimination.
+    Returns the minimal number of button presses so that every counter reaches its jolt value, or None.
 
-    Parameters:
-        A (list[list[int]]): m x n matrix
-        b (list[int]): RHS vector
-        search_range (range): integer range for free variables
-
-    Returns:
-        list[list[int]]: list of positive integer solutions
+    The presses x_j of all buttons solve A x = jolts (A[i][j] = 1 if button j increases counter i).
+    After the RREF every pivot variable is determined by the free variables, so only the free ones are searched.
     """
+    n = len(buttons)
+    augmented = [[1 if i in btn else 0 for btn in buttons] + [jolts[i]] for i in range(len(jolts))]
+    mat, pivot_cols = rref(augmented)
 
-    m, n = len(A), len(A[0])
-    augmented = [A[i] + [b[i]] for i in range(m)]
+    # inconsistent row [0 ... 0 | nonzero]: no solution at all
+    for row in mat:
+        if all(row[j] == 0 for j in range(n)) and row[n] != 0:
+            return None
 
-    rref_mat, pivot_cols = rref(augmented)
-    free_cols = [i for i in range(n) if i not in pivot_cols]
+    free_cols = [j for j in range(n) if j not in pivot_cols]
 
-    # Detect inconsistent rows: [0 ... 0 | nonzero]
-    for row in rref_mat:
-        if all(row[j] == 0 for j in range(n)) and row[-1] != 0:
-            return []  # No solutions
+    # a button can be pressed at most as often as its smallest counter allows
+    max_clicks = [min(jolts[i] for i in btn) for btn in buttons]
 
-    # Particular solution (free vars = 0)
-    x0 = [Fraction(0)] * n
-    for r, c in enumerate(pivot_cols):
-        x0[c] = rref_mat[r][-1]
+    # pivot rows in integers:  denom * x_pivot = rhs - sum(coef * x_free)
+    pivot_rows = []
+    for r in range(len(pivot_cols)):
+        row = mat[r]
+        denom = math.lcm(*(row[c].denominator for c in free_cols + [n]))
+        pivot_rows.append((denom, int(row[n] * denom), [int(row[f] * denom) for f in free_cols]))
 
-    # Direction vectors for free variables
-    directions = []
-    for free_col in free_cols:
-        v = [Fraction(0)] * n
-        v[free_col] = 1
-        for r, c in enumerate(pivot_cols):
-            v[c] = -rref_mat[r][free_col]
-        directions.append(v)
+    best = math.inf
 
-    solutions = []
+    def search(free_values, free_sum):
+        nonlocal best
+        if len(free_values) == len(free_cols):
+            total = free_sum
+            for denom, rhs, coefs in pivot_rows:
+                value = rhs - sum(c * v for c, v in zip(coefs, free_values))
+                # pivot variable must be a non-negative integer
+                if value < 0 or value % denom:
+                    return
+                total += value // denom
+                if total >= best:
+                    return
+            best = total
+            return
 
-    # Search integer combinations of free parameters
-    for params in product(search_range, repeat=len(directions)):
-        x = x0[:]
-        for t, v in zip(params, directions):
-            x = [xi + t * vi for xi, vi in zip(x, v)]
+        for clicks in range(max_clicks[free_cols[len(free_values)]] + 1):
+            if free_sum + clicks >= best:
+                break   # more clicks can only get worse
+            free_values.append(clicks)
+            search(free_values, free_sum + clicks)
+            free_values.pop()
 
-        # Check positive integers
-        if all(xi >= 0 and xi.denominator == 1 for xi in x):
-            solutions.append([int(xi) for xi in x])
-
-    return solutions
-
-
-def gauss(rest, buttons):
-    results = []
-    subsetrange = range(min(len(buttons), len(rest)), len(buttons) + 1)
-    retry_range = range(1, max(rest) + 1)
-    for subsetlen in subsetrange:
-        # FIXME sorted in var?
-        for subset in combinations(sorted(buttons, key=len, reverse=True), subsetlen):
-            # jolts realizable?
-            if len(reduce(lambda x, y: x | y, subset)) < len(jolts):
-                continue
-
-            coeff = [[0 for _ in subset] for _ in rest]
-
-            for (e, b) in ((e, b) for e, btn in enumerate(subset) for b in btn):
-                coeff[b][e] = 1
-
-            r = [r for r in solve_positive_integer_gaussian(coeff, rest) if any(x for x in r)]
-            if r:
-                results.extend(r)
-            else:
-                # print(f'my big fat greek extra turn {tght(rest), pbtns(buttons)}')
-                r = [r for r in solve_positive_integer_gaussian(coeff, rest, retry_range) if any(x for x in r)]
-                if r:
-                    results.extend(r)
-
-
-    if results:
-        return min(sum(r) for r in results)
-    else:
-        return None
+    search([], 0)
+    return best if best < math.inf else None
 
 
 presses = 0
@@ -281,7 +253,7 @@ with open('./input.txt') as f:
         # print(jolts, pattern, buttons, idx+1)
         presses += part1(pattern, buttons)
         # c = click(jolts, buttons, 0)
-        c = gauss(jolts, buttons)
+        c = min_presses(jolts, buttons)
         if c:
             yays += 1
             print(f'YAY ({idx})! [ {c} ] {tght(jolts)} [{pbtns(buttons)}]')
