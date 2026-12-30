@@ -1,12 +1,7 @@
 import datetime
 import math
-from collections import deque, defaultdict, Counter
-from copy import deepcopy
-from functools import reduce
-from heapq import heappush, heappop
-from itertools import combinations, permutations
+from collections import deque
 from fractions import Fraction
-from itertools import product
 
 begin_time = datetime.datetime.now()
 
@@ -35,119 +30,6 @@ def tght(lst):
 
 def pbtns(lst):
     return f'({str(len(lst))}) ' + ' | '.join(sorted([''.join(map(str, l)) for l in [list(l) for l in lst]]))
-
-def bfs(jolts, buttons):
-    q = []
-    heappush(q, (tuple(0 for _ in jolts), 0, tuple(0 for _ in jolts)))
-    sbtns = sorted(buttons, key=len, reverse=True)
-    seen = set()
-    runs = 0
-
-    while q:
-        rest, steps, cur = heappop(q)
-        runs += 1
-        # print(len(q), runs, [j-c for j, c in zip(jolts, cur)])
-        if cur == jolts:
-            # print(f'         q {len(q)} seen {len(seen)} runs {runs}')
-            return steps
-
-        # if (steps, cur) in seen:
-        #     continue
-
-        # for nxtbtn in sbtns:
-        restidxs = {i for i in range(len(rest)) if rest[i]}
-        for nxtbtn in sorted(buttons, key=lambda x: sum(rest[i] for i in x & restidxs)):
-            nxtjolts = tuple(c + (1 if i in nxtbtn else 0) for i, c in enumerate(cur))
-            if all(j <= c for j, c in zip(nxtjolts, jolts)) and (steps + 1, nxtjolts) not in seen:
-                # heappush(q, (-sum(nxtjolts), steps + 1, nxtjolts))
-                heappush(q, (tuple(j-c for j, c in zip(jolts, nxtjolts)), steps + 1, nxtjolts))
-                seen.add((steps + 1, nxtjolts))
-
-    return None
-
-
-def click(rest, buttons, steps):
-    if sum(rest) == 0:
-        return steps
-
-    if len(buttons) == 0:
-        raise BaseException("no more buttons but jolts left!")
-
-    if len(buttons) == 1:
-        clicks = None
-        for jb in next(iter(buttons)):
-            if clicks is None:
-                clicks = rest[jb]
-            elif rest[jb] != clicks:
-                raise BaseException("not the same")
-        return steps + clicks
-
-    minj = min(rest)
-    if minj == 0:
-        for zi in [i for i, r in enumerate(rest) if r == 0]:
-            # print(buttons, rest)
-            buttons = [b for b in buttons if zi not in b]
-
-    distr = Counter(reduce(lambda x, y: x + y, map(list, buttons)))
-    singletons = {k for k, v in dict(distr).items() if v == 1}
-    if singletons:
-        for sbi, singbtn in enumerate(b for b in buttons if b & singletons):
-            vals = [rest[s] for s in singletons & singbtn]
-            if not all(vals[i] == vals[0] for i in range(len(vals))):
-                raise BaseException("not all singletons same!")
-            clicks = vals[0]
-
-            rest = deepcopy(rest)
-            # print(singletons, buttons, rest)
-            rest = [r - (clicks if i in singbtn else 0) for i, r in enumerate(rest)]
-            buttons = [b for b in buttons if b != singbtn]
-            steps += clicks
-        return click(rest, buttons, steps)
-
-    maxclicks = {i:None for i, _ in enumerate(buttons)}
-    for i, r in enumerate(rest):
-        for jb, btn in enumerate(buttons):
-            if i in btn and (maxclicks[jb] is None or r < maxclicks[jb]):
-                maxclicks[jb] = r
-
-    batch = defaultdict(list)
-    for i, r in enumerate(rest):
-        for jb, btn in ((b, btn) for b, btn in enumerate(buttons) if i in btn):
-            othersum = sum(maxclicks[o] for o, other in enumerate(buttons) if o != jb and i in other)
-            if othersum < r:
-                batch[i].append((jb, r - othersum))
-
-    if batch:
-        maxdiff, maxi = None, None
-        for i, ops in batch.items():
-            valsum = sum(map(lambda o: o[1], ops))
-            if maxdiff is None or valsum > maxdiff:
-                maxi = i
-                maxdiff = valsum
-        rest = deepcopy(rest)
-        clicks = 0
-        for jb, val in batch[maxi]:
-            clicks += val
-            rest = [r - (val if i in buttons[jb] else 0) for i, r in enumerate(rest)]
-
-        return click(rest, buttons, steps + clicks)
-
-    jolt2btns = defaultdict(set)
-    for jb, btn in enumerate(buttons):
-        for j in btn:
-            jolt2btns[j].add(jb)
-
-    for ja, jb in [(a, b) for a, b in permutations(jolt2btns, 2) if len(jolt2btns[a]) == len(jolt2btns[b]) + 1 and jolt2btns[b] & jolt2btns[a] == jolt2btns[b]]:
-        if rest[ja] > rest[jb]:
-            clicks = rest[ja] - rest[jb]
-            dab = next(iter(jolt2btns[ja] - jolt2btns[jb]))
-            rest = [r - (clicks if i in buttons[dab] else 0) for i, r in enumerate(rest)]
-            buttons = [btn for b, btn in enumerate(buttons) if b != dab]
-            return click(rest, buttons, steps + clicks)
-
-    print(f'  BFS!   [ {steps} ] {tght(rest)} [{pbtns(buttons)}]')
-    return steps + bfs(tuple(rest), buttons)
-
 
 def rref(matrix):
     """Compute RREF using Gaussian elimination (exact arithmetic)."""
@@ -252,7 +134,6 @@ with open('./input.txt') as f:
 
         # print(jolts, pattern, buttons, idx+1)
         presses += part1(pattern, buttons)
-        # c = click(jolts, buttons, 0)
         c = min_presses(jolts, buttons)
         if c:
             yays += 1
